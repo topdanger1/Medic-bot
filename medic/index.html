@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medical Search AI</title>
+    <style>
+        /* 1. GLOBAL STYLES & RESET */
+        * { box-sizing: border-box; }
+        
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* 2. HEADER & LOGO */
+        h1 {
+            color: #2c3e50;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+        
+        .subtitle {
+            color: #576574;
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+        }
+
+        /* 3. THE SEARCH AREA */
+        .search-container {
+            width: 100%;
+            max-width: 700px; /* Made slightly wider to fit the text button */
+            display: flex;
+            gap: 10px;
+            margin-bottom: 40px;
+            flex-wrap: wrap; /* Allows button to drop down on very small phones */
+            justify-content: center;
+        }
+
+        .search-box {
+            flex-grow: 1;
+            min-width: 200px;
+            padding: 20px 25px;
+            font-size: 18px;
+            border: none;
+            border-radius: 50px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .search-box:focus {
+            box-shadow: 0 15px 30px rgba(41, 128, 185, 0.2);
+            transform: scale(1.02);
+        }
+
+        /* 4. THE CLEARER PHARMACY BUTTON */
+        .geo-btn {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 30px; /* More padding for a pill shape */
+            font-size: 1.1rem;   /* Adjusted text size */
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(39, 174, 96, 0.3);
+            transition: transform 0.2s, background-color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px; /* Space between icon and text */
+            white-space: nowrap; /* Keeps text on one line */
+        }
+
+        .geo-btn:hover {
+            transform: scale(1.05);
+            background-color: #2ecc71;
+        }
+
+        .geo-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* 5. RESULT CARDS */
+        #resultsArea {
+            width: 100%;
+            max-width: 800px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            border-left: 5px solid #3498db;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            animation: fadeIn 0.4s ease-out forwards;
+            opacity: 0; 
+            transform: translateY(10px);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.1);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            color: #2c3e50;
+            font-size: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .arabic-title { color: #8e44ad; font-size: 1.3rem; }
+        .info-row { margin: 15px 0; line-height: 1.6; color: #555; }
+        .tag {
+            background-color: #e1f5fe; color: #0277bd;
+            padding: 4px 8px; border-radius: 6px;
+            font-weight: bold; font-size: 0.85rem;
+            margin-right: 8px; text-transform: uppercase;
+        }
+        .note-text {
+            color: #c0392b; font-style: italic;
+            background: #fff5f5; padding: 10px;
+            border-radius: 8px; display: block; margin-top: 5px;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        #locatingMsg {
+            color: #27ae60;
+            font-weight: bold;
+            display: none;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🏥 Medical AI Search</h1>
+    <div class="subtitle">Search for symptoms and find help fast</div>
+    
+    <div id="locatingMsg">📡 Accessing GPS...</div>
+
+    <div class="search-container">
+        <input type="text" id="searchInput" class="search-box" placeholder="Type a disease or symptom...">
+        
+        <button class="geo-btn" onclick="findPharmacy()">
+            <span>📍</span> Find Pharmacy
+        </button>
+    </div>
+
+    <div id="resultsArea"></div>
+
+    <script src="medical_data.js"></script>
+
+    <script>
+        // Check DB
+        if (typeof medicalDB === 'undefined') {
+            document.getElementById('resultsArea').innerHTML = "<div class='card' style='color:red'>❌ Error: medical_data.js not found.</div>";
+        }
+
+        const input = document.getElementById('searchInput');
+        const resultsArea = document.getElementById('resultsArea');
+        const locatingMsg = document.getElementById('locatingMsg');
+
+        // --- PHARMACY FINDER ---
+        function findPharmacy() {
+            locatingMsg.style.display = 'block';
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        locatingMsg.style.display = 'none';
+                        // Opens Google Maps searching for 'pharmacy' at user coordinates
+                        const url = `https://www.google.com/maps/search/pharmacy/@${lat},${lng},15z`;
+                        window.open(url, '_blank');
+                    },
+                    (error) => {
+                        // If blocked or error, fallback to general search
+                        locatingMsg.style.display = 'none';
+                        window.open("https://www.google.com/maps/search/pharmacy+near+me", "_blank");
+                    }
+                );
+            } else {
+                locatingMsg.style.display = 'none';
+                window.open("https://www.google.com/maps/search/pharmacy+near+me", "_blank");
+            }
+        }
+
+        // --- SEARCH LOGIC ---
+        input.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            resultsArea.innerHTML = ''; 
+
+            if (query.length === 0) return;
+
+            const matches = medicalDB.filter(item => {
+                return item.keywords.some(keyword => keyword.includes(query));
+            });
+
+            if (matches.length === 0) {
+                resultsArea.innerHTML = `<div style="text-align:center; color:#777; margin-top:20px;">No matches found.</div>`;
+                return;
+            }
+
+            matches.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.style.animationDelay = `${index * 0.1}s`;
+
+                card.innerHTML = `
+                    <h2>
+                        ${item.name_en} 
+                        <span class="arabic-title">${item.name_ar}</span>
+                    </h2>
+                    
+                    <div class="info-row">
+                        <span class="tag">MEDS (EN)</span> ${item.med_en}
+                    </div>
+                    
+                    <div class="info-row">
+                        <span class="tag">أدوية (AR)</span> ${item.med_ar}
+                    </div>
+
+                    ${item.note_en !== 'nan' ? `
+                    <div class="info-row">
+                        <span class="tag" style="background:#ffebee; color:#c62828">NOTES</span>
+                        <span class="note-text">${item.note_en}</span>
+                    </div>` : ''}
+                `;
+                resultsArea.appendChild(card);
+            });
+        });
+    </script>
+
+</body>
+</html>
